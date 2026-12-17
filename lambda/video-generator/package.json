@@ -1,0 +1,10 @@
+{
+  "name": "kidora-video-generator",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1191.0",
+    "@aws-sdk/client-ssm": "^3.1191.0",
+    "esbuild": "^0.28.2"
+  }
+}

@@ -1,0 +1,85 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Kidora asynchronous video-generation worker
+
+Parameters:
+  VideoBucketName:
+    Type: String
+    Description: Globally unique name for the private video cache bucket
+  OpenRouterApiKeyParameter:
+    Type: String
+    Default: /kidora/openrouter-api-key
+    Description: Name of an existing SSM SecureString parameter containing the OpenRouter API key
+  OpenRouterVideoModel:
+    Type: String
+    Default: google/veo-3.1-lite
+    Description: OpenRouter video-generation model
+
+Resources:
+  VideoBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref VideoBucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  VideoGenerator:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - handler.ts
+        External: []
+        Format: esm
+        Minify: true
+        OutExtension:
+          - .js=.mjs
+        Target: es2022
+    Properties:
+      CodeUri: .
+      Handler: handler.handler
+      Runtime: nodejs24.x
+      Timeout: 900
+      MemorySize: 1024
+      Environment:
+        Variables:
+          KIDORA_VIDEO_BUCKET: !Ref VideoBucket
+          OPENROUTER_API_KEY_PARAMETER: !Ref OpenRouterApiKeyParameter
+          OPENROUTER_VIDEO_MODEL: !Ref OpenRouterVideoModel
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+              Resource:
+                - !Sub "${VideoBucket.Arn}/videos/*"
+                - !Sub "${VideoBucket.Arn}/jobs/*"
+            - Effect: Allow
+              Action:
+                - ssm:GetParameter
+              Resource:
+                - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${OpenRouterApiKeyParameter}"
+
+  VideoGeneratorAsyncConfig:
+    Type: AWS::Lambda::EventInvokeConfig
+    Properties:
+      FunctionName: !Ref VideoGenerator
+      MaximumEventAgeInSeconds: 3600
+      MaximumRetryAttempts: 0
+      Qualifier: "$LATEST"
+
+Outputs:
+  VideoBucketName:
+    Description: Private bucket used for generated videos and job state
+    Value: !Ref VideoBucket
+  VideoGeneratorArn:
+    Description: ARN for the asynchronous video-generation Lambda
+    Value: !GetAtt VideoGenerator.Arn

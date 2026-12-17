@@ -1,0 +1,15 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "kidora-video-generator"
+resolve_s3 = true
+s3_prefix = "kidora-video-generator"
+region = "ap-southeast-1"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+disable_rollback = true
+parameter_overrides = "VideoBucketName=\"kidora-s3\" OpenRouterApiKeyParameter=\"/kidora/openrouter-api-key\" OpenRouterVideoModel=\"google/veo-3.1-lite\""
+image_repositories = []
+
+[default.global.parameters]
+region = "ap-southeast-1"
